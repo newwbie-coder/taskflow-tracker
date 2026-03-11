@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import OwnerNotifications from '@/components/OwnerNotifications';
 import {
   LayoutDashboard,
   Users,
