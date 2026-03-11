@@ -42,23 +42,25 @@ export function useCompletedTasks() {
 
 export function useStartTask() {
   const qc = useQueryClient();
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   return useMutation({
     mutationFn: async (taskId: string) => {
-      // End any open idle log
-      const { data: openIdle } = await supabase
-        .from('idle_logs')
-        .select('id')
-        .eq('employee_id', user!.id)
-        .is('idle_end_time', null)
-        .limit(1);
-      if (openIdle && openIdle.length > 0) {
-        const now = new Date().toISOString();
-        for (const idle of openIdle) {
-          await supabase.from('idle_logs').update({
-            idle_end_time: now,
-            idle_duration_seconds: null, // will be calculated
-          }).eq('id', idle.id);
+      // End any open idle log (skip for owners)
+      if (!isOwner) {
+        const { data: openIdle } = await supabase
+          .from('idle_logs')
+          .select('id')
+          .eq('employee_id', user!.id)
+          .is('idle_end_time', null)
+          .limit(1);
+        if (openIdle && openIdle.length > 0) {
+          const now = new Date().toISOString();
+          for (const idle of openIdle) {
+            await supabase.from('idle_logs').update({
+              idle_end_time: now,
+              idle_duration_seconds: null,
+            }).eq('id', idle.id);
+          }
         }
       }
 
@@ -77,7 +79,7 @@ export function useStartTask() {
 
 export function useEndTask() {
   const qc = useQueryClient();
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   return useMutation({
     mutationFn: async ({ taskId, startTime }: { taskId: string; startTime: string }) => {
       const endTime = new Date();
@@ -92,11 +94,13 @@ export function useEndTask() {
         .eq('id', taskId);
       if (error) throw error;
 
-      // Start idle log
-      await supabase.from('idle_logs').insert({
-        employee_id: user!.id,
-        idle_start_time: endTime.toISOString(),
-      });
+      // Start idle log (skip for owners)
+      if (!isOwner) {
+        await supabase.from('idle_logs').insert({
+          employee_id: user!.id,
+          idle_start_time: endTime.toISOString(),
+        });
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['my-tasks'] });
