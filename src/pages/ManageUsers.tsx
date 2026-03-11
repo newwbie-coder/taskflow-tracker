@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Users, Shield, UserPlus, X } from 'lucide-react';
+import { Users, Shield, UserPlus, X, Network, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
@@ -23,6 +23,26 @@ export default function ManageUsers() {
         roles: (roles || []).filter((r: any) => r.user_id === p.id).map((r: any) => r.role),
       }));
     },
+  });
+
+  const { data: teamMembers } = useQuery({
+    queryKey: ['team-members'],
+    queryFn: async () => {
+      const { data } = await supabase.from('team_members').select('*');
+      return data || [];
+    },
+  });
+
+  const removeTeamMember = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('team_members').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Team member removed');
+      qc.invalidateQueries({ queryKey: ['team-members'] });
+    },
+    onError: (err: any) => toast.error(err.message),
   });
 
   const [selectedUser, setSelectedUser] = useState('');
@@ -201,6 +221,71 @@ export default function ManageUsers() {
                 </tbody>
               </table>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Team Assignments */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-display flex items-center gap-2">
+              <Network className="w-4 h-4" /> Team Assignments
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {(() => {
+              // Group team members by manager
+              const grouped: Record<string, { managerId: string; managerName: string; members: { id: string; employeeId: string; employeeName: string }[] }> = {};
+              (teamMembers || []).forEach((tm: any) => {
+                const manager = users?.find((u: any) => u.id === tm.manager_id);
+                const employee = users?.find((u: any) => u.id === tm.employee_id);
+                if (!grouped[tm.manager_id]) {
+                  grouped[tm.manager_id] = {
+                    managerId: tm.manager_id,
+                    managerName: manager?.full_name || 'Unknown',
+                    members: [],
+                  };
+                }
+                grouped[tm.manager_id].members.push({
+                  id: tm.id,
+                  employeeId: tm.employee_id,
+                  employeeName: employee?.full_name || 'Unknown',
+                });
+              });
+              const groups = Object.values(grouped);
+              if (groups.length === 0) {
+                return <p className="text-sm text-muted-foreground">No team assignments yet. Use "Assign Team" to add members.</p>;
+              }
+              return (
+                <div className="space-y-4">
+                  {groups.map((g) => (
+                    <div key={g.managerId} className="border border-border rounded-lg p-4">
+                      <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
+                          {g.managerName[0]?.toUpperCase()}
+                        </div>
+                        {g.managerName}
+                        <span className="text-xs text-muted-foreground font-normal">
+                          — {g.members.length} member{g.members.length !== 1 ? 's' : ''}
+                        </span>
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {g.members.map((m) => (
+                          <span key={m.id} className="inline-flex items-center gap-1.5 px-3 py-1 bg-muted rounded-md text-sm">
+                            {m.employeeName}
+                            <button
+                              onClick={() => removeTeamMember.mutate(m.id)}
+                              className="text-muted-foreground hover:text-destructive transition-colors"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </CardContent>
         </Card>
       </div>
