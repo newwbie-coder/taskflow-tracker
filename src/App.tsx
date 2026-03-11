@@ -44,7 +44,7 @@ const App = () => (
             <Route path="/assign" element={<ProtectedRoute roles={['owner', 'manager']}><AssignTasks /></ProtectedRoute>} />
             <Route path="/activity" element={<ProtectedRoute roles={['owner', 'manager']}><ActivityBoard /></ProtectedRoute>} />
             <Route path="/templates" element={<ProtectedRoute roles={['owner', 'manager']}><Templates /></ProtectedRoute>} />
-            <Route path="/analytics" element={<ProtectedRoute roles={['owner', 'manager']}><Analytics /></ProtectedRoute>} />
+            <Route path="/analytics" element={<ProtectedRoute roles={['owner']}><Analytics /></ProtectedRoute>} />
             <Route path="/users" element={<ProtectedRoute roles={['owner']}><ManageUsers /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>

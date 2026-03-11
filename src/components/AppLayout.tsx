@@ -22,7 +22,6 @@ const navItems = {
     { label: 'Assign Tasks', icon: ClipboardList, path: '/assign' },
     { label: 'Activity Board', icon: Activity, path: '/activity' },
     { label: 'Templates', icon: ListTodo, path: '/templates' },
-    { label: 'Analytics', icon: BarChart3, path: '/analytics' },
   ],
   owner: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
