@@ -56,7 +56,7 @@ export default function Analytics() {
       }
       const { data: idleLogs } = await idleQuery;
 
-      return { tasks: tasks || [], idleLogs: idleLogs || [] };
+      return { tasks: tasksWithNames, idleLogs: idleLogs || [] };
     },
     enabled: !!user,
   });
