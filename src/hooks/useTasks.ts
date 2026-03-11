@@ -155,6 +155,17 @@ export function useTeamTasks(managerId?: string) {
 
       const { data, error } = await query;
       if (error) throw error;
+      
+      // Fetch profile names for assigned employees
+      if (data && data.length > 0) {
+        const employeeIds = [...new Set(data.map((t: any) => t.assigned_to))];
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, full_name')
+          .in('id', employeeIds);
+        const profileMap = new Map(profiles?.map((p: any) => [p.id, p.full_name]) || []);
+        return data.map((t: any) => ({ ...t, employee_name: profileMap.get(t.assigned_to) || 'Unknown' }));
+      }
       return data;
     },
     enabled: !!user,
