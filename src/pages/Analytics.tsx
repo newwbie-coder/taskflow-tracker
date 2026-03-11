@@ -424,7 +424,130 @@ export default function Analytics() {
             </CardContent>
           </Card>
         )}
+
+        {/* Task History - User-wise */}
+        <TaskHistorySection tasks={tasks} profiles={profiles} historyRange={historyRange} setHistoryRange={setHistoryRange} />
       </div>
     </AppLayout>
+  );
+}
+
+function TaskHistorySection({
+  tasks,
+  profiles,
+  historyRange,
+  setHistoryRange,
+}: {
+  tasks: any[];
+  profiles: Map<string, string>;
+  historyRange: 'day' | 'week' | 'month';
+  setHistoryRange: (r: 'day' | 'week' | 'month') => void;
+}) {
+  const [openEmployees, setOpenEmployees] = useState<Set<string>>(new Set());
+
+  const now = new Date();
+  let rangeStart: Date;
+  if (historyRange === 'day') rangeStart = startOfDay(now);
+  else if (historyRange === 'week') rangeStart = startOfWeek(now, { weekStartsOn: 1 });
+  else rangeStart = startOfMonth(now);
+
+  // Filter tasks within the selected range
+  const filteredTasks = tasks.filter((t: any) => t.end_time && new Date(t.end_time) >= rangeStart);
+
+  // Group by employee
+  const byEmployee = new Map<string, { name: string; tasks: any[] }>();
+  filteredTasks.forEach((t: any) => {
+    const id = t.assigned_to;
+    if (!byEmployee.has(id)) {
+      byEmployee.set(id, { name: profiles.get(id) || t.employee_name || 'Unknown', tasks: [] });
+    }
+    byEmployee.get(id)!.tasks.push(t);
+  });
+
+  // Sort employees by task count descending
+  const employees = Array.from(byEmployee.entries()).sort((a, b) => b[1].tasks.length - a[1].tasks.length);
+
+  const toggleEmployee = (id: string) => {
+    setOpenEmployees(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base font-display flex items-center gap-2">
+            <History className="w-4 h-4" /> Task History
+          </CardTitle>
+          <Tabs value={historyRange} onValueChange={(v) => setHistoryRange(v as any)}>
+            <TabsList className="h-8">
+              <TabsTrigger value="day" className="text-xs px-3 h-6">Today</TabsTrigger>
+              <TabsTrigger value="week" className="text-xs px-3 h-6">This Week</TabsTrigger>
+              <TabsTrigger value="month" className="text-xs px-3 h-6">This Month</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {employees.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">No completed tasks in this period</p>
+        ) : (
+          <div className="space-y-2">
+            {employees.map(([empId, { name, tasks: empTasks }]) => {
+              const isOpen = openEmployees.has(empId);
+              const totalDuration = empTasks.reduce((s: number, t: any) => s + (t.duration_seconds || 0), 0);
+              return (
+                <Collapsible key={empId} open={isOpen} onOpenChange={() => toggleEmployee(empId)}>
+                  <CollapsibleTrigger className="w-full">
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border/50 hover:bg-muted/80 transition-colors cursor-pointer">
+                      <div className="flex items-center gap-3">
+                        {isOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronRight className="w-4 h-4 text-muted-foreground" />}
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-bold">
+                          {name[0]}
+                        </div>
+                        <span className="font-medium text-sm">{name}</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Badge variant="secondary">{empTasks.length} task{empTasks.length !== 1 ? 's' : ''}</Badge>
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {totalDuration >= 3600 ? `${Math.round(totalDuration / 3600 * 10) / 10}h` : `${Math.round(totalDuration / 60)}m`}
+                        </span>
+                      </div>
+                    </div>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <div className="ml-11 mt-1 space-y-1">
+                      {empTasks
+                        .sort((a: any, b: any) => new Date(b.end_time).getTime() - new Date(a.end_time).getTime())
+                        .map((task: any) => (
+                          <div key={task.id} className="flex items-center justify-between p-2 pl-4 rounded bg-background border border-border/30 text-sm">
+                            <div className="min-w-0">
+                              <p className="font-medium truncate">{task.task_templates?.title || 'Untitled'}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {task.task_templates?.categories?.name} • Completed {format(new Date(task.end_time), 'MMM d, h:mm a')}
+                              </p>
+                            </div>
+                            {task.duration_seconds && (
+                              <span className="text-xs text-muted-foreground flex items-center gap-1 shrink-0 ml-2">
+                                <Clock className="w-3 h-3" />
+                                {Math.round(task.duration_seconds / 60)}m
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
