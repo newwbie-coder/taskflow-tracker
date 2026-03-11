@@ -17,7 +17,7 @@ export default function Analytics() {
       // Get completed tasks
       let query = supabase
         .from('tasks')
-        .select('*, task_templates(title, categories(name)), profiles!tasks_assigned_to_fkey(full_name)')
+        .select('*, task_templates(title, categories(name))')
         .eq('status', 'completed');
 
       if (!isOwner) {
