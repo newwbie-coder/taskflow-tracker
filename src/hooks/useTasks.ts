@@ -42,23 +42,25 @@ export function useCompletedTasks() {
 
 export function useStartTask() {
   const qc = useQueryClient();
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   return useMutation({
     mutationFn: async (taskId: string) => {
-      // End any open idle log
-      const { data: openIdle } = await supabase
-        .from('idle_logs')
-        .select('id')
-        .eq('employee_id', user!.id)
-        .is('idle_end_time', null)
-        .limit(1);
-      if (openIdle && openIdle.length > 0) {
-        const now = new Date().toISOString();
-        for (const idle of openIdle) {
-          await supabase.from('idle_logs').update({
-            idle_end_time: now,
-            idle_duration_seconds: null, // will be calculated
-          }).eq('id', idle.id);
+      // End any open idle log (skip for owners)
+      if (!isOwner) {
+        const { data: openIdle } = await supabase
+          .from('idle_logs')
+          .select('id')
+          .eq('employee_id', user!.id)
+          .is('idle_end_time', null)
+          .limit(1);
+        if (openIdle && openIdle.length > 0) {
+          const now = new Date().toISOString();
+          for (const idle of openIdle) {
+            await supabase.from('idle_logs').update({
+              idle_end_time: now,
+              idle_duration_seconds: null,
+            }).eq('id', idle.id);
+          }
         }
       }
 
