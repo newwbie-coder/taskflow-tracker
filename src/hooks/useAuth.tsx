@@ -43,7 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          await fetchUserData(session.user.id);
+          try {
+            await fetchUserData(session.user.id);
+          } catch (e) {
+            console.error('Failed to fetch user data:', e);
+          }
         } else {
           setRoles([]);
           setProfile(null);
