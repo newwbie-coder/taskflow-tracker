@@ -189,10 +189,16 @@ export function useAllEmployees() {
       // Manager: get team members
       const { data: team, error } = await supabase
         .from('team_members')
-        .select('employee_id, profiles!team_members_employee_id_fkey(id, full_name, email)')
+        .select('employee_id')
         .eq('manager_id', user!.id);
       if (error) throw error;
-      return team?.map((t: any) => t.profiles).filter(Boolean) || [];
+      const ids = team?.map((t: any) => t.employee_id) || [];
+      if (ids.length === 0) return [];
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, full_name, email')
+        .in('id', ids);
+      return profiles || [];
     },
     enabled: !!user,
   });
