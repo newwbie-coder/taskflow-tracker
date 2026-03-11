@@ -223,7 +223,74 @@ export default function ManageUsers() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Team Assignments */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-display flex items-center gap-2">
+              <Network className="w-4 h-4" /> Team Assignments
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {(() => {
+              // Group team members by manager
+              const grouped: Record<string, { managerId: string; managerName: string; members: { id: string; employeeId: string; employeeName: string }[] }> = {};
+              (teamMembers || []).forEach((tm: any) => {
+                const manager = users?.find((u: any) => u.id === tm.manager_id);
+                const employee = users?.find((u: any) => u.id === tm.employee_id);
+                if (!grouped[tm.manager_id]) {
+                  grouped[tm.manager_id] = {
+                    managerId: tm.manager_id,
+                    managerName: manager?.full_name || 'Unknown',
+                    members: [],
+                  };
+                }
+                grouped[tm.manager_id].members.push({
+                  id: tm.id,
+                  employeeId: tm.employee_id,
+                  employeeName: employee?.full_name || 'Unknown',
+                });
+              });
+              const groups = Object.values(grouped);
+              if (groups.length === 0) {
+                return <p className="text-sm text-muted-foreground">No team assignments yet. Use "Assign Team" to add members.</p>;
+              }
+              return (
+                <div className="space-y-4">
+                  {groups.map((g) => (
+                    <div key={g.managerId} className="border border-border rounded-lg p-4">
+                      <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
+                          {g.managerName[0]?.toUpperCase()}
+                        </div>
+                        {g.managerName}
+                        <span className="text-xs text-muted-foreground font-normal">
+                          — {g.members.length} member{g.members.length !== 1 ? 's' : ''}
+                        </span>
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {g.members.map((m) => (
+                          <span key={m.id} className="inline-flex items-center gap-1.5 px-3 py-1 bg-muted rounded-md text-sm">
+                            {m.employeeName}
+                            <button
+                              onClick={() => removeTeamMember.mutate(m.id)}
+                              className="text-muted-foreground hover:text-destructive transition-colors"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </CardContent>
+        </Card>
       </div>
     </AppLayout>
+  );
+}
   );
 }
