@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { ListTodo, Plus, Trash2, FolderPlus } from 'lucide-react';
 
 export default function Templates() {
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   const { data: templates } = useTaskTemplates();
   const { data: categories } = useCategories();
   const qc = useQueryClient();
