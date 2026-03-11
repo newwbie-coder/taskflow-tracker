@@ -25,6 +25,26 @@ export default function ManageUsers() {
     },
   });
 
+  const { data: teamMembers } = useQuery({
+    queryKey: ['team-members'],
+    queryFn: async () => {
+      const { data } = await supabase.from('team_members').select('*');
+      return data || [];
+    },
+  });
+
+  const removeTeamMember = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('team_members').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Team member removed');
+      qc.invalidateQueries({ queryKey: ['team-members'] });
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
   const [selectedUser, setSelectedUser] = useState('');
   const [selectedRole, setSelectedRole] = useState('');
   const [showAssignTeam, setShowAssignTeam] = useState(false);
