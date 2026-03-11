@@ -33,6 +33,15 @@ export default function Analytics() {
 
       const { data: tasks } = await query;
 
+      // Fetch profile names
+      let tasksWithNames = tasks || [];
+      if (tasks && tasks.length > 0) {
+        const empIds = [...new Set(tasks.map((t: any) => t.assigned_to))];
+        const { data: profiles } = await supabase.from('profiles').select('id, full_name').in('id', empIds);
+        const profileMap = new Map(profiles?.map((p: any) => [p.id, p.full_name]) || []);
+        tasksWithNames = tasks.map((t: any) => ({ ...t, employee_name: profileMap.get(t.assigned_to) || 'Unknown' }));
+      }
+
       // Get idle logs
       let idleQuery = supabase.from('idle_logs').select('*');
       if (!isOwner) {
