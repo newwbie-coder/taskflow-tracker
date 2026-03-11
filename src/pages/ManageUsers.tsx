@@ -1,0 +1,184 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import AppLayout from '@/components/AppLayout';
+import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { toast } from 'sonner';
+import { Users, Shield, UserPlus } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+
+export default function ManageUsers() {
+  const qc = useQueryClient();
+
+  const { data: users } = useQuery({
+    queryKey: ['all-users-with-roles'],
+    queryFn: async () => {
+      const { data: profiles } = await supabase.from('profiles').select('*').order('full_name');
+      const { data: roles } = await supabase.from('user_roles').select('*');
+      return (profiles || []).map((p: any) => ({
+        ...p,
+        roles: (roles || []).filter((r: any) => r.user_id === p.id).map((r: any) => r.role),
+      }));
+    },
+  });
+
+  const [selectedUser, setSelectedUser] = useState('');
+  const [selectedRole, setSelectedRole] = useState('');
+  const [showAssignTeam, setShowAssignTeam] = useState(false);
+  const [managerId, setManagerId] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
+
+  const addRole = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('user_roles').insert({
+        user_id: selectedUser,
+        role: selectedRole,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Role added');
+      setSelectedUser('');
+      setSelectedRole('');
+      qc.invalidateQueries({ queryKey: ['all-users-with-roles'] });
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
+  const assignTeam = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('team_members').insert({
+        manager_id: managerId,
+        employee_id: employeeId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Team member assigned');
+      setManagerId('');
+      setEmployeeId('');
+      setShowAssignTeam(false);
+      qc.invalidateQueries();
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
+  const managers = users?.filter((u: any) => u.roles.includes('manager') || u.roles.includes('owner')) || [];
+  const employees = users?.filter((u: any) => u.roles.includes('employee')) || [];
+
+  return (
+    <AppLayout>
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-display font-bold flex items-center gap-2">
+              <Users className="w-6 h-6" /> Manage Users
+            </h1>
+            <p className="text-muted-foreground text-sm">Manage roles and team assignments</p>
+          </div>
+          <Dialog open={showAssignTeam} onOpenChange={setShowAssignTeam}>
+            <DialogTrigger asChild>
+              <Button size="sm"><UserPlus className="w-4 h-4 mr-1" /> Assign Team</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Assign Employee to Manager</DialogTitle></DialogHeader>
+              <form onSubmit={(e) => { e.preventDefault(); assignTeam.mutate(); }} className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Manager</Label>
+                  <Select value={managerId} onValueChange={setManagerId}>
+                    <SelectTrigger><SelectValue placeholder="Select manager" /></SelectTrigger>
+                    <SelectContent>
+                      {managers.map((m: any) => (
+                        <SelectItem key={m.id} value={m.id}>{m.full_name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Employee</Label>
+                  <Select value={employeeId} onValueChange={setEmployeeId}>
+                    <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
+                    <SelectContent>
+                      {employees.map((e: any) => (
+                        <SelectItem key={e.id} value={e.id}>{e.full_name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="submit" className="w-full" disabled={!managerId || !employeeId}>Assign</Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+
+        {/* Add role */}
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle className="text-base font-display flex items-center gap-2">
+              <Shield className="w-4 h-4" /> Add Role
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={(e) => { e.preventDefault(); addRole.mutate(); }} className="space-y-3">
+              <Select value={selectedUser} onValueChange={setSelectedUser}>
+                <SelectTrigger><SelectValue placeholder="Select user" /></SelectTrigger>
+                <SelectContent>
+                  {users?.map((u: any) => (
+                    <SelectItem key={u.id} value={u.id}>{u.full_name} ({u.email})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={selectedRole} onValueChange={setSelectedRole}>
+                <SelectTrigger><SelectValue placeholder="Select role" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="owner">Owner</SelectItem>
+                  <SelectItem value="manager">Manager</SelectItem>
+                  <SelectItem value="employee">Employee</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button type="submit" disabled={!selectedUser || !selectedRole} className="w-full">Add Role</Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* User list */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-display">All Users</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2 font-medium text-muted-foreground">Name</th>
+                    <th className="text-left py-2 font-medium text-muted-foreground">Email</th>
+                    <th className="text-left py-2 font-medium text-muted-foreground">Roles</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users?.map((u: any) => (
+                    <tr key={u.id} className="border-b border-border/50">
+                      <td className="py-2 font-medium">{u.full_name}</td>
+                      <td className="py-2 text-muted-foreground">{u.email}</td>
+                      <td className="py-2">
+                        <div className="flex gap-1">
+                          {u.roles.map((r: string) => (
+                            <span key={r} className="px-2 py-0.5 bg-primary/10 text-primary rounded text-xs font-medium capitalize">{r}</span>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </AppLayout>
+  );
+}
