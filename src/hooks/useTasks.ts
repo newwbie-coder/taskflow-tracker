@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/lib/supabase';
+import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
 export function useMyTasks() {
@@ -138,7 +138,7 @@ export function useTeamTasks(managerId?: string) {
     queryFn: async () => {
       let query = supabase
         .from('tasks')
-        .select('*, task_templates(title, categories(name)), profiles!tasks_assigned_to_fkey(full_name)')
+        .select('*, task_templates(title, categories(name))')
         .in('status', ['pending', 'in_progress', 'paused'])
         .order('updated_at', { ascending: false });
 
@@ -155,6 +155,17 @@ export function useTeamTasks(managerId?: string) {
 
       const { data, error } = await query;
       if (error) throw error;
+      
+      // Fetch profile names for assigned employees
+      if (data && data.length > 0) {
+        const employeeIds = [...new Set(data.map((t: any) => t.assigned_to))];
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, full_name')
+          .in('id', employeeIds);
+        const profileMap = new Map(profiles?.map((p: any) => [p.id, p.full_name]) || []);
+        return data.map((t: any) => ({ ...t, employee_name: profileMap.get(t.assigned_to) || 'Unknown' }));
+      }
       return data;
     },
     enabled: !!user,
@@ -178,10 +189,16 @@ export function useAllEmployees() {
       // Manager: get team members
       const { data: team, error } = await supabase
         .from('team_members')
-        .select('employee_id, profiles!team_members_employee_id_fkey(id, full_name, email)')
+        .select('employee_id')
         .eq('manager_id', user!.id);
       if (error) throw error;
-      return team?.map((t: any) => t.profiles).filter(Boolean) || [];
+      const ids = team?.map((t: any) => t.employee_id) || [];
+      if (ids.length === 0) return [];
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, full_name, email')
+        .in('id', ids);
+      return profiles || [];
     },
     enabled: !!user,
   });

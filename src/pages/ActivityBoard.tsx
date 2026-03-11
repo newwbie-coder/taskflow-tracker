@@ -25,7 +25,7 @@ export default function ActivityBoard() {
   // Group by employee
   const byEmployee = new Map<string, { name: string; tasks: any[] }>();
   tasks?.forEach((t: any) => {
-    const name = t.profiles?.full_name || 'Unknown';
+    const name = t.employee_name || 'Unknown';
     const id = t.assigned_to;
     if (!byEmployee.has(id)) byEmployee.set(id, { name, tasks: [] });
     byEmployee.get(id)!.tasks.push(t);

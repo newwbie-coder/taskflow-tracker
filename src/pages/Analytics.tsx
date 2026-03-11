@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import AppLayout from '@/components/AppLayout';
-import { supabase } from '@/lib/supabase';
+import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart3, Clock, CheckCircle2, Coffee, TrendingUp } from 'lucide-react';
@@ -17,7 +17,7 @@ export default function Analytics() {
       // Get completed tasks
       let query = supabase
         .from('tasks')
-        .select('*, task_templates(title, categories(name)), profiles!tasks_assigned_to_fkey(full_name)')
+        .select('*, task_templates(title, categories(name))')
         .eq('status', 'completed');
 
       if (!isOwner) {
@@ -33,6 +33,15 @@ export default function Analytics() {
 
       const { data: tasks } = await query;
 
+      // Fetch profile names
+      let tasksWithNames = tasks || [];
+      if (tasks && tasks.length > 0) {
+        const empIds = [...new Set(tasks.map((t: any) => t.assigned_to))];
+        const { data: profiles } = await supabase.from('profiles').select('id, full_name').in('id', empIds);
+        const profileMap = new Map(profiles?.map((p: any) => [p.id, p.full_name]) || []);
+        tasksWithNames = tasks.map((t: any) => ({ ...t, employee_name: profileMap.get(t.assigned_to) || 'Unknown' }));
+      }
+
       // Get idle logs
       let idleQuery = supabase.from('idle_logs').select('*');
       if (!isOwner) {
@@ -47,7 +56,7 @@ export default function Analytics() {
       }
       const { data: idleLogs } = await idleQuery;
 
-      return { tasks: tasks || [], idleLogs: idleLogs || [] };
+      return { tasks: tasksWithNames, idleLogs: idleLogs || [] };
     },
     enabled: !!user,
   });
@@ -76,7 +85,7 @@ export default function Analytics() {
   // Employee breakdown
   const empMap = new Map<string, { name: string; count: number; totalDuration: number }>();
   tasks.forEach((t: any) => {
-    const name = t.profiles?.full_name || 'Unknown';
+    const name = t.employee_name || 'Unknown';
     const existing = empMap.get(t.assigned_to) || { name, count: 0, totalDuration: 0 };
     existing.count++;
     existing.totalDuration += t.duration_seconds || 0;
