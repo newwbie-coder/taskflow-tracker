@@ -41,21 +41,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let initialLoadDone = false;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      (_event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
-          try {
-            await fetchUserData(session.user.id);
-          } catch (e) {
-            console.error('Failed to fetch user data:', e);
-          }
+          // Fire-and-forget: don't await to avoid blocking auth event processing
+          fetchUserData(session.user.id)
+            .catch((e) => console.error('Failed to fetch user data:', e))
+            .finally(() => {
+              initialLoadDone = true;
+              setLoading(false);
+            });
         } else {
           setRoles([]);
           setProfile(null);
+          initialLoadDone = true;
+          setLoading(false);
         }
-        initialLoadDone = true;
-        setLoading(false);
       }
     );
 
@@ -70,8 +72,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
       clearTimeout(timeout);
     };
-
-    return () => subscription.unsubscribe();
   }, []);
 
   const signIn = async (email: string, password: string) => {
