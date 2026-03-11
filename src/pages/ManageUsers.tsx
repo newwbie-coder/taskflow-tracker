@@ -35,7 +35,7 @@ export default function ManageUsers() {
     mutationFn: async () => {
       const { error } = await supabase.from('user_roles').insert({
         user_id: selectedUser,
-        role: selectedRole,
+        role: selectedRole as 'owner' | 'manager' | 'employee',
       });
       if (error) throw error;
     },
