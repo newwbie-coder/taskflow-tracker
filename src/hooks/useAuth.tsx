@@ -42,7 +42,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
-        console.log('[Auth] onAuthStateChange event:', _event, 'session:', !!session);
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
@@ -60,10 +59,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     );
 
-    // Fallback: if onAuthStateChange hasn't fired within 3s, force loading to false
+    // Safety fallback: if auth state hasn't resolved in 3s, stop loading
     const timeout = setTimeout(() => {
       if (!initialLoadDone) {
-        console.warn('[Auth] Timeout: forcing loading to false');
         setLoading(false);
       }
     }, 3000);
