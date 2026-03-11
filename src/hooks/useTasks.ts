@@ -79,7 +79,7 @@ export function useStartTask() {
 
 export function useEndTask() {
   const qc = useQueryClient();
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   return useMutation({
     mutationFn: async ({ taskId, startTime }: { taskId: string; startTime: string }) => {
       const endTime = new Date();
@@ -94,11 +94,13 @@ export function useEndTask() {
         .eq('id', taskId);
       if (error) throw error;
 
-      // Start idle log
-      await supabase.from('idle_logs').insert({
-        employee_id: user!.id,
-        idle_start_time: endTime.toISOString(),
-      });
+      // Start idle log (skip for owners)
+      if (!isOwner) {
+        await supabase.from('idle_logs').insert({
+          employee_id: user!.id,
+          idle_start_time: endTime.toISOString(),
+        });
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['my-tasks'] });
