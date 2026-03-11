@@ -181,10 +181,19 @@ export default function ManageUsers() {
                       <td className="py-2 font-medium">{u.full_name}</td>
                       <td className="py-2 text-muted-foreground">{u.email}</td>
                       <td className="py-2">
-                        <div className="flex gap-1">
+                        <div className="flex gap-1 flex-wrap">
                           {u.roles.map((r: string) => (
-                            <span key={r} className="px-2 py-0.5 bg-primary/10 text-primary rounded text-xs font-medium capitalize">{r}</span>
+                            <span key={r} className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary/10 text-primary rounded text-xs font-medium capitalize">
+                              {r}
+                              <button
+                                onClick={() => removeRole.mutate({ userId: u.id, role: r as 'owner' | 'manager' | 'employee' })}
+                                className="hover:text-destructive transition-colors"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
                           ))}
+                          {u.roles.length === 0 && <span className="text-xs text-muted-foreground">No roles</span>}
                         </div>
                       </td>
                     </tr>
