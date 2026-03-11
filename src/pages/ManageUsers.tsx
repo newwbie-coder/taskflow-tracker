@@ -48,6 +48,22 @@ export default function ManageUsers() {
     onError: (err: any) => toast.error(err.message),
   });
 
+  const removeRole = useMutation({
+    mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
+      const { error } = await supabase
+        .from('user_roles')
+        .delete()
+        .eq('user_id', userId)
+        .eq('role', role);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success('Role removed');
+      qc.invalidateQueries({ queryKey: ['all-users-with-roles'] });
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
   const assignTeam = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from('team_members').insert({
