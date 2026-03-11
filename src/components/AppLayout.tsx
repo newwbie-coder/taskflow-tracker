@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import OwnerNotifications from '@/components/OwnerNotifications';
 import {
   LayoutDashboard,
   Users,
@@ -69,6 +70,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+
+        {highestRole === 'owner' && (
+          <div className="px-3 pb-2">
+            <OwnerNotifications />
+          </div>
+        )}
 
         <div className="p-4 border-t border-sidebar-border">
           <div className="flex items-center gap-3 mb-3">
