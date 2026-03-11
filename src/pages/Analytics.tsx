@@ -73,13 +73,12 @@ function buildEmployeeIdleData(idleLogs: any[], profiles: Map<string, string>) {
   })).sort((a, b) => b.idleMinutes - a.idleMinutes);
 }
 
-  const [historyRange, setHistoryRange] = useState<'day' | 'week' | 'month'>('day');
-
 export default function Analytics() {
   const { user, isOwner } = useAuth();
   const queryClient = useQueryClient();
   const [timeRange, setTimeRange] = useState<TimeRange>('daily');
   const [isRealtime, setIsRealtime] = useState(true);
+  const [historyRange, setHistoryRange] = useState<'day' | 'week' | 'month'>('day');
 
   // Realtime subscription
   useEffect(() => {
