@@ -138,7 +138,7 @@ export function useTeamTasks(managerId?: string) {
     queryFn: async () => {
       let query = supabase
         .from('tasks')
-        .select('*, task_templates(title, categories(name)), profiles!tasks_assigned_to_fkey(full_name)')
+        .select('*, task_templates(title, categories(name))')
         .in('status', ['pending', 'in_progress', 'paused'])
         .order('updated_at', { ascending: false });
 
