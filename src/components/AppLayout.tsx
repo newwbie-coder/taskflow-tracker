@@ -71,6 +71,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           })}
         </nav>
 
+        {highestRole === 'owner' && (
+          <div className="px-3 pb-2">
+            <OwnerNotifications />
+          </div>
+        )}
+
         <div className="p-4 border-t border-sidebar-border">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-8 h-8 rounded-full bg-sidebar-primary flex items-center justify-center text-sidebar-primary-foreground text-sm font-bold">
