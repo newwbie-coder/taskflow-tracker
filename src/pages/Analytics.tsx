@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import AppLayout from '@/components/AppLayout';
-import { supabase } from '@/lib/supabase';
+import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart3, Clock, CheckCircle2, Coffee, TrendingUp } from 'lucide-react';
