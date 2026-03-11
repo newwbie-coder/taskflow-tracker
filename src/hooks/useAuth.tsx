@@ -38,8 +38,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    let initialLoadDone = false;
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
+        console.log('[Auth] onAuthStateChange event:', _event, 'session:', !!session);
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
@@ -52,18 +55,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setRoles([]);
           setProfile(null);
         }
+        initialLoadDone = true;
         setLoading(false);
       }
     );
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchUserData(session.user.id);
+    // Fallback: if onAuthStateChange hasn't fired within 3s, force loading to false
+    const timeout = setTimeout(() => {
+      if (!initialLoadDone) {
+        console.warn('[Auth] Timeout: forcing loading to false');
+        setLoading(false);
       }
-      setLoading(false);
-    });
+    }, 3000);
+
+    return () => {
+      subscription.unsubscribe();
+      clearTimeout(timeout);
+    };
 
     return () => subscription.unsubscribe();
   }, []);
