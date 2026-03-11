@@ -1,6 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Clock, ListOrdered } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Clock, ListOrdered, ArrowUp, ArrowDown } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { useReorderTasks } from '@/hooks/useTasks';
+import { toast } from 'sonner';
 
 interface TaskQueueProps {
   tasks: any[];
@@ -14,7 +18,24 @@ const priorityLabels: Record<number, { label: string; className: string }> = {
 };
 
 export default function TaskQueue({ tasks }: TaskQueueProps) {
+  const { isOwner, isManager } = useAuth();
+  const reorderMutation = useReorderTasks();
+  const canReorder = isOwner || isManager;
+
   const pendingTasks = tasks.filter((t) => t.status === 'pending');
+
+  const moveTask = (index: number, direction: 'up' | 'down') => {
+    const swapIndex = direction === 'up' ? index - 1 : index + 1;
+    if (swapIndex < 0 || swapIndex >= pendingTasks.length) return;
+
+    const reordered = [...pendingTasks];
+    [reordered[index], reordered[swapIndex]] = [reordered[swapIndex], reordered[index]];
+
+    const updates = reordered.map((t, i) => ({ id: t.id, queue_order: i }));
+    reorderMutation.mutate(updates, {
+      onError: (err: any) => toast.error('Failed to reorder: ' + err.message),
+    });
+  };
 
   return (
     <Card>
@@ -49,6 +70,28 @@ export default function TaskQueue({ tasks }: TaskQueueProps) {
                       <Clock className="w-3 h-3" />
                       {task.expected_completion_minutes}m
                     </span>
+                  )}
+                  {canReorder && (
+                    <div className="flex flex-col gap-0.5">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={i === 0 || reorderMutation.isPending}
+                        onClick={() => moveTask(i, 'up')}
+                      >
+                        <ArrowUp className="w-3 h-3" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        disabled={i === pendingTasks.length - 1 || reorderMutation.isPending}
+                        onClick={() => moveTask(i, 'down')}
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                      </Button>
+                    </div>
                   )}
                 </div>
               );

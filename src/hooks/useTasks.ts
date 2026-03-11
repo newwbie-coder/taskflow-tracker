@@ -177,6 +177,25 @@ export function useTeamTasks(managerId?: string) {
   });
 }
 
+export function useReorderTasks() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (tasks: { id: string; queue_order: number }[]) => {
+      for (const t of tasks) {
+        const { error } = await supabase
+          .from('tasks')
+          .update({ queue_order: t.queue_order })
+          .eq('id', t.id);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-tasks'] });
+      qc.invalidateQueries({ queryKey: ['team-tasks'] });
+    },
+  });
+}
+
 export function useAllEmployees() {
   const { user, isOwner } = useAuth();
   return useQuery({
