@@ -49,7 +49,7 @@ export default function ManageUsers() {
   });
 
   const removeRole = useMutation({
-    mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
+    mutationFn: async ({ userId, role }: { userId: string; role: 'owner' | 'manager' | 'employee' }) => {
       const { error } = await supabase
         .from('user_roles')
         .delete()
