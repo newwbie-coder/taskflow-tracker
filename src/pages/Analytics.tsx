@@ -73,6 +73,8 @@ function buildEmployeeIdleData(idleLogs: any[], profiles: Map<string, string>) {
   })).sort((a, b) => b.idleMinutes - a.idleMinutes);
 }
 
+  const [historyRange, setHistoryRange] = useState<'day' | 'week' | 'month'>('day');
+
 export default function Analytics() {
   const { user, isOwner } = useAuth();
   const queryClient = useQueryClient();
