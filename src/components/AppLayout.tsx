@@ -85,7 +85,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             variant="ghost"
             size="sm"
             className="w-full justify-start text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-            onClick={signOut}
+            onClick={async () => { await signOut(); navigate('/login'); }}
           >
             <LogOut className="w-4 h-4 mr-2" />
             Sign Out
