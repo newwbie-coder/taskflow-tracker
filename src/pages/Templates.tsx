@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { ListTodo, Plus, Trash2, FolderPlus } from 'lucide-react';
 
 export default function Templates() {
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   const { data: templates } = useTaskTemplates();
   const { data: categories } = useCategories();
   const qc = useQueryClient();
@@ -152,9 +152,11 @@ export default function Templates() {
                     <p className="text-xs text-muted-foreground">~{t.expected_duration_minutes} min</p>
                   )}
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => deleteTemplate.mutate(t.id)}>
-                  <Trash2 className="w-4 h-4 text-destructive" />
-                </Button>
+                {isOwner && (
+                  <Button variant="ghost" size="icon" onClick={() => deleteTemplate.mutate(t.id)}>
+                    <Trash2 className="w-4 h-4 text-destructive" />
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}
