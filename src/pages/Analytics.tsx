@@ -85,7 +85,7 @@ export default function Analytics() {
   // Employee breakdown
   const empMap = new Map<string, { name: string; count: number; totalDuration: number }>();
   tasks.forEach((t: any) => {
-    const name = t.profiles?.full_name || 'Unknown';
+    const name = t.employee_name || 'Unknown';
     const existing = empMap.get(t.assigned_to) || { name, count: 0, totalDuration: 0 };
     existing.count++;
     existing.totalDuration += t.duration_seconds || 0;
