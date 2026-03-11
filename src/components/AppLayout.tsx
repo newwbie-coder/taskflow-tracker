@@ -85,9 +85,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             variant="ghost"
             size="sm"
             className="w-full justify-start text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-            onClick={async () => {
-              try { await signOut(); } catch (e) { console.error('Sign out error:', e); }
-              navigate('/login');
+            onClick={() => {
+              supabase.auth.signOut().finally(() => {
+                window.location.href = '/login';
+              });
+              // Fallback if signOut hangs
+              setTimeout(() => { window.location.href = '/login'; }, 2000);
             }}
           >
             <LogOut className="w-4 h-4 mr-2" />
