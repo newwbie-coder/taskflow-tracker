@@ -1,0 +1,10 @@
+project_id = "rhuleltvknirvidilfxw"
+
+[functions.whatsapp-webhook]
+verify_jwt = false
+
+[functions.efficiency-cron]
+verify_jwt = false
+
+[functions.face-verify]
+verify_jwt = true

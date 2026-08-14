@@ -1,0 +1,4 @@
+ALTER TABLE public.attendance_entries
+ADD COLUMN IF NOT EXISTS entry_note TEXT,
+ADD COLUMN IF NOT EXISTS exit_time TIMESTAMPTZ,
+ADD COLUMN IF NOT EXISTS exit_note TEXT;
