@@ -9,6 +9,8 @@ const EVENT_LABELS: Record<string, string> = {
   busy_start: 'Busy started',
   busy_end: 'Busy ended',
   live_sample: 'Working update',
+  break_start: 'Break started',
+  break_end: 'Break ended',
 };
 
 function eventLabel(eventType: string) {

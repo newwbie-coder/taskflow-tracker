@@ -1,11 +1,12 @@
 import { Suspense, lazy } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import PrivacyConsentGate from "@/components/PrivacyConsentGate";
 
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -25,19 +26,33 @@ function RouteFallback() {
   return <div className="flex items-center justify-center h-screen text-muted-foreground">Loading...</div>;
 }
 
+function isAuthCallback(hash: string, search: string) {
+  const blob = `${hash} ${search}`;
+  return /type=(recovery|invite|signup|magiclink)|access_token|error=|error_code=/.test(blob);
+}
+
 function ProtectedRoute({ children, roles }: { children: React.ReactNode; roles?: string[] }) {
-  const { user, loading, highestRole } = useAuth();
+  const { user, loading, highestRole, needsPasswordSetup } = useAuth();
   if (loading) return <div className="flex items-center justify-center h-screen text-muted-foreground">Loading...</div>;
+  if (needsPasswordSetup) return <Navigate to="/login" replace />;
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(highestRole)) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
 function AuthRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, needsPasswordSetup } = useAuth();
   if (loading) return <div className="flex items-center justify-center h-screen text-muted-foreground">Loading...</div>;
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user && !needsPasswordSetup) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
+}
+
+function RootRedirect() {
+  const loc = useLocation();
+  if (isAuthCallback(loc.hash, loc.search)) {
+    return <Navigate to={{ pathname: '/login', hash: loc.hash, search: loc.search }} replace />;
+  }
+  return <Navigate to="/dashboard" replace />;
 }
 
 const App = () => (
@@ -47,10 +62,11 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <AuthProvider>
+        <AuthProvider>
+          <PrivacyConsentGate>
             <Suspense fallback={<RouteFallback />}>
               <Routes>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route path="/" element={<RootRedirect />} />
               <Route path="/login" element={<AuthRoute><Login /></AuthRoute>} />
               <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
               <Route path="/scorecard" element={<ProtectedRoute roles={['employee']}><Scorecard /></ProtectedRoute>} />
@@ -64,7 +80,8 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>
-          </AuthProvider>
+          </PrivacyConsentGate>
+        </AuthProvider>
         </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>

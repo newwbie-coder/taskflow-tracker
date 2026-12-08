@@ -10,6 +10,7 @@ import { Users, Shield, UserPlus, X, Network, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import InvitePeopleCard from '@/components/InvitePeopleCard';
 
 export default function ManageUsers() {
   const qc = useQueryClient();
@@ -109,7 +110,7 @@ export default function ManageUsers() {
   return (
     <AppLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl sm:text-2xl font-display font-bold flex items-center gap-2">
               <Users className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" /> Manage Users
@@ -153,6 +154,8 @@ export default function ManageUsers() {
           </Dialog>
         </div>
 
+        <InvitePeopleCard />
+
         {/* Add role */}
         <Card className="max-w-md">
           <CardHeader>
@@ -195,9 +198,9 @@ export default function ManageUsers() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left py-2 font-medium text-muted-foreground">Name</th>
-                    <th className="text-left py-2 font-medium text-muted-foreground">Email</th>
-                    <th className="text-left py-2 font-medium text-muted-foreground">Phone</th>
+                    <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Name</th>
+                    <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Email</th>
+                    <th className="text-left py-2 pr-4 font-medium text-muted-foreground whitespace-nowrap">Phone</th>
                     <th className="text-left py-2 font-medium text-muted-foreground">Roles</th>
                   </tr>
                 </thead>
@@ -219,9 +222,9 @@ export default function ManageUsers() {
                   )}
                   {users?.map((u: any) => (
                     <tr key={u.id} className="border-b border-border/50">
-                      <td className="py-2 font-medium">{u.full_name}</td>
-                      <td className="py-2 text-muted-foreground">{u.email}</td>
-                      <td className="py-2 text-muted-foreground">{u.phone_e164 || '-'}</td>
+                      <td className="py-2 pr-4 font-medium whitespace-nowrap">{u.full_name}</td>
+                      <td className="py-2 pr-4 text-muted-foreground whitespace-nowrap">{u.email}</td>
+                      <td className="py-2 pr-4 text-muted-foreground whitespace-nowrap">{u.phone_e164 || '-'}</td>
                       <td className="py-2">
                         <div className="flex gap-1 flex-wrap">
                           {u.roles.map((r: string) => (

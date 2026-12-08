@@ -399,7 +399,7 @@ export default function Scorecard() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-display">Daily breakdown</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>

@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useNavigate } from 'react-router-dom';
 import { Bell, AlertTriangle, Clock, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatDistanceToNow } from 'date-fns';
+import TaskManageActions from '@/components/TaskManageActions';
+import { useAllEmployees } from '@/hooks/useTasks';
 
 const FALLBACK_OVERDUE_HOURS = 12;
 
@@ -63,6 +66,8 @@ function getOverdueMeta(task: any, nowMs: number) {
 export default function OwnerNotifications() {
   const [open, setOpen] = useState(false);
   const { user, highestRole } = useAuth();
+  const navigate = useNavigate();
+  const { data: employees } = useAllEmployees();
 
   const { data: overdueTasks } = useQuery({
     queryKey: ['overdue-tasks-notifications', user?.id, highestRole],
@@ -199,6 +204,19 @@ export default function OwnerNotifications() {
                         {task.overdue_detail}
                       </p>
                     )}
+                    <div className="pt-1">
+                      <TaskManageActions task={task} employees={employees || []} />
+                    </div>
+                    <button
+                      type="button"
+                      className="text-[10px] text-primary underline"
+                      onClick={() => {
+                        setOpen(false);
+                        navigate('/activity');
+                      }}
+                    >
+                      Open activity board
+                    </button>
                     {task.task_templates?.categories?.name && (
                       <span className="inline-block text-[10px] px-1.5 py-0.5 bg-muted rounded text-muted-foreground">
                         {task.task_templates.categories.name}

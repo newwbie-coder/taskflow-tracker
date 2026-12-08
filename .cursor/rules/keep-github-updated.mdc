@@ -1,0 +1,14 @@
+---
+description: Commit and push finished work to GitHub so origin/main stays current
+alwaysApply: true
+---
+
+# Keep GitHub up to date
+
+After you finish work the user asked for and the files are in a working state, commit and push to `origin` on `main`.
+
+- Remote: `https://github.com/newwbie-coder/taskflow-tracker.git`
+- This checkout is owned by another Windows account, so prefix git commands with `-c safe.directory=D:/taskflow_tracker/taskflow_tracker/taskflow-tracker-main/taskflow-tracker-main`. Do not change git config.
+- Do not commit `.env`, `.env.*` (except `.env.example`), keystores, or `.vercel`.
+- Do not force-push. If `git push` is rejected, pull and reconcile, then push again.
+- Skip the commit when the user said not to commit, or when there is nothing to commit.

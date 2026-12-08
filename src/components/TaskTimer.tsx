@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Play, Square, AlertTriangle, Pause, RotateCcw } from 'lucide-react';
-import { useStartTask, useEndTask, usePauseTask, useResumeTask } from '@/hooks/useTasks';
+import { useStartTask, useEndTask, usePauseTask, useResumeTask, useUpdateTaskFeedback } from '@/hooks/useTasks';
 import TaskAudioPlayer from '@/components/TaskAudioPlayer';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +28,9 @@ export default function TaskTimer({ task, hasAnotherRunningTask = false, running
   const endTask = useEndTask();
   const pauseTask = usePauseTask();
   const resumeTask = useResumeTask();
+  const updateFeedback = useUpdateTaskFeedback();
   const [elapsed, setElapsed] = useState(0);
+  const [note, setNote] = useState(task.employee_note || '');
   const [showWarning, setShowWarning] = useState(false);
   const [showSwitchConfirm, setShowSwitchConfirm] = useState(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
@@ -34,6 +38,10 @@ export default function TaskTimer({ task, hasAnotherRunningTask = false, running
   const isPaused = task.status === 'paused';
   const isPending = task.status === 'pending';
   const limitSeconds = (task.auto_pause_limit_minutes || 180) * 60;
+
+  useEffect(() => {
+    setNote(task.employee_note || '');
+  }, [task.id, task.employee_note]);
 
   useEffect(() => {
     if (!isRunning || !task.start_time) return;
@@ -183,6 +191,47 @@ export default function TaskTimer({ task, hasAnotherRunningTask = false, running
               Active: {formatTime(activeSeconds)} | Paused: {formatTime(pausedSeconds)} | Total: {formatTime(elapsedTotalSeconds)}
             </p>
           )}
+          <div className="mt-3 space-y-2">
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Add a note (printer jammed, waiting on parts…)"
+              className="min-h-[64px] text-sm"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={updateFeedback.isPending}
+                onClick={() =>
+                  updateFeedback.mutate(
+                    { taskId: task.id, employeeNote: note },
+                    { onSuccess: () => toast.success('Note saved') },
+                  )
+                }
+              >
+                Save note
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={task.blocked ? 'destructive' : 'secondary'}
+                disabled={updateFeedback.isPending}
+                onClick={() =>
+                  updateFeedback.mutate(
+                    { taskId: task.id, blocked: !task.blocked, employeeNote: note || task.employee_note },
+                    {
+                      onSuccess: () =>
+                        toast.success(task.blocked ? 'Unblocked' : 'Marked as blocked — your manager can see this'),
+                    },
+                  )
+                }
+              >
+                {task.blocked ? 'Unblock' : "I'm blocked"}
+              </Button>
+            </div>
+          </div>
         </CardContent>
       </Card>
 

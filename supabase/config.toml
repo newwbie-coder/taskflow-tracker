@@ -6,5 +6,5 @@ verify_jwt = false
 [functions.efficiency-cron]
 verify_jwt = false
 
-[functions.face-verify]
+[functions.invite-user]
 verify_jwt = true

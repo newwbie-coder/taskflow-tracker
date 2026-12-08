@@ -17,7 +17,7 @@ export function useLiveLocationTracking() {
   const attendance = attendanceToday?.[0];
   const onDuty = !!attendance && !attendance.exit_time;
   const activeTask = tasks?.find((t: any) => t.status === 'in_progress');
-  const isBusy = !!busyStatus?.id;
+  const isBusy = busyStatus?.kind === 'busy';
   const working = !!activeTask || isBusy;
 
   useEffect(() => {

@@ -78,7 +78,7 @@ export default function Templates() {
   return (
     <AppLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl sm:text-2xl font-display font-bold flex items-center gap-2">
               <ListTodo className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" /> Task Templates
@@ -152,9 +152,9 @@ export default function Templates() {
             Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
           {!templatesLoading && templates?.map((t: any) => (
             <Card key={t.id}>
-              <CardContent className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-sm">{t.title}</p>
+              <CardContent className="p-4 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium text-sm break-words">{t.title}</p>
                   <p className="text-xs text-muted-foreground">{t.categories?.name}</p>
                   {t.expected_duration_minutes && (
                     <p className="text-xs text-muted-foreground">~{t.expected_duration_minutes} min</p>

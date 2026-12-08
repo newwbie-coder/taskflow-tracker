@@ -5,6 +5,9 @@ import { useLiveLocationTracking } from '@/hooks/useLiveLocationTracking';
 import AppLayout from '@/components/AppLayout';
 import FaceAttendanceCard from '@/components/FaceAttendanceCard';
 import TodayLocationCard from '@/components/TodayLocationCard';
+import TodaySoFarCard from '@/components/TodaySoFarCard';
+import SetupChecklist from '@/components/SetupChecklist';
+import InvitePeopleCard from '@/components/InvitePeopleCard';
 import TaskTimer from '@/components/TaskTimer';
 import TaskQueue from '@/components/TaskQueue';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -47,6 +50,7 @@ export default function Dashboard() {
   const [phoneInput, setPhoneInput] = useState('');
   const [isPhoneEditing, setIsPhoneEditing] = useState(false);
   const [showBusyConfirm, setShowBusyConfirm] = useState(false);
+  const [showBreakConfirm, setShowBreakConfirm] = useState(false);
   const [savingPhone, setSavingPhone] = useState(false);
   const hasMarkedPresent = !!attendanceToday && attendanceToday.length > 0;
   const markedEntry = hasMarkedPresent ? attendanceToday?.[0] : null;
@@ -72,9 +76,10 @@ export default function Dashboard() {
   const openTasks = tasks?.filter((t: any) => t.status === 'in_progress' || t.status === 'paused') || [];
   const currentTask = activeTask || pausedTask || tasks?.[0];
   const status = activeTask ? 'Working' : pausedTask ? 'Paused' : (tasks && tasks.length > 0) ? 'Waiting' : 'Idle';
-  const isBusyMode = !!busyStatus?.id;
+  const isBusyMode = busyStatus?.kind === 'busy';
+  const isBreakMode = busyStatus?.kind === 'break';
   const statusClass =
-    isBusyMode
+    isBusyMode || isBreakMode
       ? 'status-idle'
       : status === 'Working'
       ? 'status-working'
@@ -84,26 +89,51 @@ export default function Dashboard() {
 
   const canMarkPresent = !hasMarkedPresent || hasExited;
 
-  const applyBusy = (busy: boolean) => {
+  const applyMode = (kind: 'busy' | 'break' | 'off') => {
+    if (kind === 'off') {
+      setBusyMode.mutate(
+        { busy: false },
+        {
+          onSuccess: () => toast.success(isBreakMode ? 'Break ended.' : 'Busy mode ended.'),
+        },
+      );
+      return;
+    }
     setBusyMode.mutate(
-      { busy },
+      { busy: true, kind },
       {
         onSuccess: () =>
           toast.success(
-            busy
-              ? 'Busy mode on — any running task was paused and this time logs as untracked work.'
-              : 'Busy mode ended.'
+            kind === 'break'
+              ? 'Break started — any running task was paused. This time is not idle.'
+              : 'Busy mode on — any running task was paused and this time logs as untracked work.',
           ),
-      }
+      },
     );
   };
 
   const handleBusyClick = () => {
-    if (!isBusyMode && activeTask) {
+    if (isBusyMode) {
+      applyMode('off');
+      return;
+    }
+    if (activeTask) {
       setShowBusyConfirm(true);
       return;
     }
-    applyBusy(!isBusyMode);
+    applyMode('busy');
+  };
+
+  const handleBreakClick = () => {
+    if (isBreakMode) {
+      applyMode('off');
+      return;
+    }
+    if (activeTask) {
+      setShowBreakConfirm(true);
+      return;
+    }
+    applyMode('break');
   };
 
   return (
@@ -165,16 +195,30 @@ export default function Dashboard() {
               size="sm"
               variant={isBusyMode ? 'destructive' : 'secondary'}
               className="flex-1 sm:flex-none"
-              disabled={setBusyMode.isPending}
+              disabled={setBusyMode.isPending || isBreakMode}
               onClick={handleBusyClick}
             >
               {isBusyMode ? 'End Busy' : 'Busy'}
             </Button>
-            <Badge className={`text-sm px-4 py-1.5 ${statusClass}`}>{isBusyMode ? 'Busy' : status}</Badge>
+            <Button
+              size="sm"
+              variant={isBreakMode ? 'destructive' : 'outline'}
+              className="flex-1 sm:flex-none"
+              disabled={setBusyMode.isPending || isBusyMode}
+              onClick={handleBreakClick}
+            >
+              {isBreakMode ? 'End Break' : 'Break'}
+            </Button>
+            <Badge className={`text-sm px-4 py-1.5 ${statusClass}`}>
+              {isBusyMode ? 'Busy' : isBreakMode ? 'On break' : status}
+            </Badge>
           </div>
         </div>
 
+        <SetupChecklist />
+        {isManager && !isOwner && <InvitePeopleCard />}
         <FaceAttendanceCard hasMarkedPresent={hasMarkedPresent} hasExited={hasExited} />
+        <TodaySoFarCard />
         <TodayLocationCard />
 
         {isLoading ? (
@@ -279,7 +323,11 @@ export default function Dashboard() {
                     <Coffee className="w-12 h-12 text-muted-foreground/40 mb-3" />
                     <p className="text-muted-foreground font-medium">No tasks assigned</p>
                     <p className="text-sm text-muted-foreground/60">
-                      {isBusyMode ? 'You’re in Busy mode' : 'Nothing to work on right now'}
+                      {isBusyMode
+                        ? 'You’re in Busy mode'
+                        : isBreakMode
+                        ? 'You’re on a break'
+                        : 'Nothing to work on right now'}
                     </p>
                   </CardContent>
                 </Card>
@@ -338,7 +386,23 @@ export default function Dashboard() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => applyBusy(true)}>Go Busy</AlertDialogAction>
+            <AlertDialogAction onClick={() => applyMode('busy')}>Go Busy</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showBreakConfirm} onOpenChange={setShowBreakConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Start a break?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have a task running. Starting a break will pause it. Break time is not counted as
+              idle and location is not tracked.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => applyMode('break')}>Start break</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

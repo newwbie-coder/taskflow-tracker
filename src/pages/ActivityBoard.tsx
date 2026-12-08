@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import AppLayout from '@/components/AppLayout';
-import { useTeamTasks, useReorderTasks } from '@/hooks/useTasks';
+import { useTeamTasks, useReorderTasks, useAllEmployees } from '@/hooks/useTasks';
 import { useAuth } from '@/hooks/useAuth';
 import TodayLocationCard from '@/components/TodayLocationCard';
+import TaskManageActions from '@/components/TaskManageActions';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +38,7 @@ function LiveTimer({ startTime }: { startTime: string }) {
 export default function ActivityBoard() {
   const { user, isOwner } = useAuth();
   const { data: tasks, isLoading } = useTeamTasks();
+  const { data: employees } = useAllEmployees();
   const reorderMutation = useReorderTasks();
   const [openQueues, setOpenQueues] = useState<Set<string>>(new Set());
 
@@ -60,21 +62,23 @@ export default function ActivityBoard() {
       if (employeeIds.length === 0) return [];
       const { data: busyRows, error: busyError } = await supabase
         .from('untracked_work_logs')
-        .select('employee_id')
+        .select('employee_id, kind')
         .in('employee_id', employeeIds)
         .is('end_time', null);
       if (busyError) throw busyError;
 
-      const busyIds = [...new Set((busyRows || []).map((row: any) => row.employee_id))];
-      if (busyIds.length === 0) return { busyIds: [], busyProfiles: [] as Array<{ id: string; full_name: string | null }> };
+      const busyIds = [...new Set((busyRows || []).filter((row: any) => row.kind !== 'break').map((row: any) => row.employee_id))];
+      const breakIds = [...new Set((busyRows || []).filter((row: any) => row.kind === 'break').map((row: any) => row.employee_id))];
+      const visibleIds = [...new Set((busyRows || []).map((row: any) => row.employee_id))];
+      if (visibleIds.length === 0) return { busyIds: [], breakIds: [], busyProfiles: [] as Array<{ id: string; full_name: string | null }> };
 
       const { data: profiles, error: profilesError } = await supabase
         .from('profiles')
         .select('id, full_name')
-        .in('id', busyIds);
+        .in('id', visibleIds);
       if (profilesError) throw profilesError;
 
-      return { busyIds, busyProfiles: profiles || [] };
+      return { busyIds, breakIds, busyProfiles: profiles || [] };
     },
     enabled: !!user,
     refetchInterval: 10000,
@@ -142,7 +146,7 @@ export default function ActivityBoard() {
         ) : byEmployee.size === 0 ? (
           <Card className="border-dashed">
             <CardContent className="py-12 text-center text-muted-foreground">
-              No active employees found
+            No one is on an open task or break right now. People with empty queues stay off this board.
             </CardContent>
           </Card>
         ) : (
@@ -153,8 +157,11 @@ export default function ActivityBoard() {
               const currentTask = activeTask || pausedTask;
               const pendingTasks = empTasks.filter((t: any) => t.status === 'pending');
               const isBusy = !!busyStatus?.busyIds?.includes(id);
+              const isOnBreak = !!busyStatus?.breakIds?.includes(id);
               const status = activeTask
                 ? 'Working'
+                : isOnBreak
+                ? 'On break'
                 : isBusy
                 ? 'Busy'
                 : pausedTask
@@ -173,32 +180,41 @@ export default function ActivityBoard() {
               return (
                 <Card key={id}>
                   <CardContent className="p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-bold">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-8 h-8 shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-primary text-sm font-bold">
                           {name[0]}
                         </div>
-                        <span className="font-medium text-sm">{name}</span>
+                        <span className="font-medium text-sm truncate">{name}</span>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${statusClass}`}>
+                      <span className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-bold ${statusClass}`}>
                         {status}
                       </span>
                     </div>
 
                     {currentTask && (
-                      <div className="mt-2 p-2 rounded bg-muted/50 flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium">{currentTask.task_templates?.title}</p>
-                          <p className="text-xs text-muted-foreground">{currentTask.task_templates?.categories?.name}</p>
-                        </div>
-                        {activeTask ? (
-                          <div className="flex items-center gap-1 text-muted-foreground">
-                            <Clock className="w-3 h-3" />
-                            <LiveTimer startTime={activeTask.start_time} />
+                      <div className="mt-2 p-2 rounded bg-muted/50 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium break-words">{currentTask.task_templates?.title}</p>
+                            <p className="text-xs text-muted-foreground">{currentTask.task_templates?.categories?.name}</p>
+                            {currentTask.blocked && (
+                              <p className="text-xs text-destructive mt-1">Blocked: {currentTask.employee_note || 'needs help'}</p>
+                            )}
+                            {!currentTask.blocked && currentTask.employee_note && (
+                              <p className="text-xs text-muted-foreground mt-1">{currentTask.employee_note}</p>
+                            )}
                           </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Paused</span>
-                        )}
+                          {activeTask ? (
+                            <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
+                              <Clock className="w-3 h-3" />
+                              <LiveTimer startTime={activeTask.start_time} />
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Paused</span>
+                          )}
+                        </div>
+                        <TaskManageActions task={currentTask} employees={employees || []} />
                       </div>
                     )}
 
@@ -219,14 +235,17 @@ export default function ActivityBoard() {
                             {pendingTasks.map((task: any, i: number) => {
                               const p = priorityLabels[task.priority] || priorityLabels[3];
                               return (
+                                <div key={task.id} className="space-y-1">
                                 <div
-                                  key={task.id}
                                   className="flex items-center gap-2 p-2 rounded-lg bg-muted/30 border border-border/40"
                                 >
                                   <span className="text-[10px] font-bold text-muted-foreground w-4">{i + 1}</span>
                                   <div className="flex-1 min-w-0">
                                     <p className="text-xs font-medium truncate">{task.task_templates?.title}</p>
                                     <p className="text-[10px] text-muted-foreground">{task.task_templates?.categories?.name}</p>
+                                    {task.blocked && (
+                                      <p className="text-[10px] text-destructive">Blocked</p>
+                                    )}
                                   </div>
                                   <Badge variant="secondary" className={`text-[10px] px-1.5 py-0 ${p.className}`}>
                                     {p.label}
@@ -254,6 +273,10 @@ export default function ActivityBoard() {
                                     </Button>
                                   </div>
                                 </div>
+                                <div className="pl-6">
+                                  <TaskManageActions task={task} employees={employees || []} />
+                                </div>
+                              </div>
                               );
                             })}
                           </div>

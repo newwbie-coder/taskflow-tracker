@@ -165,11 +165,11 @@ export default function ShiftSettings() {
               onChange={(e) => setEntryNote(e.target.value)}
               placeholder="Optional note for late entry or urgency"
             />
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
             {targetAlreadyPresent ? (
               <ConfirmDialog
                 trigger={
-                  <Button disabled={!canMarkPresent}>Mark Present Now</Button>
+                  <Button disabled={!canMarkPresent} className="w-full sm:w-auto">Mark Present Now</Button>
                 }
                 title="Already marked present"
                 description="An entry time is already recorded for today. Marking present again will overwrite the original punch-in time. Continue?"
@@ -177,13 +177,14 @@ export default function ShiftSettings() {
                 onConfirm={doMarkPresent}
               />
             ) : (
-              <Button disabled={!canMarkPresent} onClick={doMarkPresent}>
+              <Button disabled={!canMarkPresent} onClick={doMarkPresent} className="w-full sm:w-auto">
                 Mark Present Now
               </Button>
             )}
             <Button
               variant="secondary"
               disabled={!canMarkExit}
+              className="w-full sm:w-auto"
               onClick={() =>
                 markExit.mutate(
                   { employeeId: isOwner || isManager ? effectiveEmployeeId : undefined, note: exitNote },
@@ -223,19 +224,19 @@ export default function ShiftSettings() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-left py-2 font-medium text-muted-foreground">Employee</th>
-                      <th className="text-left py-2 font-medium text-muted-foreground">Start</th>
-                      <th className="text-left py-2 font-medium text-muted-foreground">End</th>
+                      <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Employee</th>
+                      <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Start</th>
+                      <th className="text-left py-2 pr-4 font-medium text-muted-foreground">End</th>
                       <th className="text-left py-2 font-medium text-muted-foreground">Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {recurringShifts.map((shift: any) => (
                       <tr key={shift.id} className="border-b border-border/50">
-                        <td className="py-2">{nameMap.get(shift.employee_id) || 'Unknown'}</td>
-                        <td className="py-2">{shift.start_time}</td>
-                        <td className="py-2">{shift.end_time}</td>
-                        <td className="py-2">{shift.is_active ? 'Active' : 'Inactive'}</td>
+                        <td className="py-2 pr-4 whitespace-nowrap">{nameMap.get(shift.employee_id) || 'Unknown'}</td>
+                        <td className="py-2 pr-4 whitespace-nowrap">{shift.start_time}</td>
+                        <td className="py-2 pr-4 whitespace-nowrap">{shift.end_time}</td>
+                        <td className="py-2 whitespace-nowrap">{shift.is_active ? 'Active' : 'Inactive'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -260,21 +261,21 @@ export default function ShiftSettings() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-left py-2 font-medium text-muted-foreground">Employee</th>
-                      <th className="text-left py-2 font-medium text-muted-foreground">Entry Time</th>
-                      <th className="text-left py-2 font-medium text-muted-foreground">Exit Time</th>
-                      <th className="text-left py-2 font-medium text-muted-foreground">Source</th>
+                      <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Employee</th>
+                      <th className="text-left py-2 pr-4 font-medium text-muted-foreground whitespace-nowrap">Entry Time</th>
+                      <th className="text-left py-2 pr-4 font-medium text-muted-foreground whitespace-nowrap">Exit Time</th>
+                      <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Source</th>
                       <th className="text-left py-2 font-medium text-muted-foreground">Notes</th>
                     </tr>
                   </thead>
                   <tbody>
                     {attendanceToday.map((entry: any) => (
                       <tr key={entry.id} className="border-b border-border/50">
-                        <td className="py-2">{nameMap.get(entry.employee_id) || 'Unknown'}</td>
-                        <td className="py-2">{format(new Date(entry.entry_time), 'p')}</td>
-                        <td className="py-2">{entry.exit_time ? format(new Date(entry.exit_time), 'p') : '-'}</td>
-                        <td className="py-2 capitalize">{entry.source.replace('_', ' ')}</td>
-                        <td className="py-2 text-xs text-muted-foreground">
+                        <td className="py-2 pr-4 whitespace-nowrap">{nameMap.get(entry.employee_id) || 'Unknown'}</td>
+                        <td className="py-2 pr-4 whitespace-nowrap">{format(new Date(entry.entry_time), 'p')}</td>
+                        <td className="py-2 pr-4 whitespace-nowrap">{entry.exit_time ? format(new Date(entry.exit_time), 'p') : '-'}</td>
+                        <td className="py-2 pr-4 capitalize whitespace-nowrap">{entry.source.replace('_', ' ')}</td>
+                        <td className="py-2 text-xs text-muted-foreground whitespace-nowrap">
                           {[entry.entry_note, entry.exit_note].filter(Boolean).join(' | ') || '-'}
                         </td>
                       </tr>

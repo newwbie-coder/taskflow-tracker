@@ -95,9 +95,9 @@ export function useBusyStatus() {
   return useQuery({
     queryKey: ['busy-status', user?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('untracked_work_logs')
-        .select('id, start_time, end_time')
+        .select('id, start_time, end_time, kind')
         .eq('employee_id', user!.id)
         .is('end_time', null)
         .order('start_time', { ascending: false })
@@ -115,13 +115,21 @@ export function useSetBusyMode() {
   const qc = useQueryClient();
   const { user, isOwner } = useAuth();
   return useMutation({
-    mutationFn: async ({ busy, note }: { busy: boolean; note?: string }) => {
+    mutationFn: async ({
+      busy,
+      note,
+      kind = 'busy',
+    }: {
+      busy: boolean;
+      note?: string;
+      kind?: 'busy' | 'break';
+    }) => {
       const nowIso = new Date().toISOString();
 
       if (busy) {
         const { error: pauseRunningError } = await supabase
           .from('tasks')
-          .update({ status: 'paused' })
+          .update({ status: 'paused', paused_at: nowIso })
           .eq('assigned_to', user!.id)
           .eq('status', 'in_progress');
         if (pauseRunningError) throw pauseRunningError;
@@ -130,27 +138,33 @@ export function useSetBusyMode() {
           await closeOpenIdleLogs(user!.id);
         }
 
-        const { data: existing } = await supabase
+        await closeOpenBusyLogs(user!.id, nowIso);
+
+        const { error: insertError } = await (supabase as any).from('untracked_work_logs').insert({
+          employee_id: user!.id,
+          start_time: nowIso,
+          source: 'manual',
+          kind,
+          note: note || null,
+        });
+        if (insertError) throw insertError;
+        await recordLocationPing({
+          employeeId: user!.id,
+          eventType: kind === 'break' ? 'break_start' : 'busy_start',
+        });
+      } else {
+        const { data: openLog } = await (supabase as any)
           .from('untracked_work_logs')
-          .select('id')
+          .select('kind')
           .eq('employee_id', user!.id)
           .is('end_time', null)
           .limit(1)
           .maybeSingle();
-
-        if (!existing?.id) {
-          const { error: insertError } = await supabase.from('untracked_work_logs').insert({
-            employee_id: user!.id,
-            start_time: nowIso,
-            source: 'manual',
-            note: note || null,
-          });
-          if (insertError) throw insertError;
-          await recordLocationPing({ employeeId: user!.id, eventType: 'busy_start' });
-        }
-      } else {
         await closeOpenBusyLogs(user!.id, nowIso);
-        await recordLocationPing({ employeeId: user!.id, eventType: 'busy_end' });
+        await recordLocationPing({
+          employeeId: user!.id,
+          eventType: openLog?.kind === 'break' ? 'break_end' : 'busy_end',
+        });
 
         if (!isOwner) {
           await ensureOpenIdleLog(user!.id, nowIso);
@@ -374,6 +388,89 @@ export function useResumeTask() {
       qc.invalidateQueries({ queryKey: ['location-pings'] });
     },
     onError: mutationErrorToast('Could not resume the task. Please try again.'),
+  });
+}
+
+export function useCancelTask() {
+  const qc = useQueryClient();
+  const { user, isOwner } = useAuth();
+  return useMutation({
+    mutationFn: async (taskId: string) => {
+      const nowIso = new Date().toISOString();
+      const { data: row, error: fetchError } = await supabase
+        .from('tasks')
+        .select('status, assigned_to, start_time, paused_duration_seconds, paused_at')
+        .eq('id', taskId)
+        .single();
+      if (fetchError) throw fetchError;
+      if (row.status === 'completed') throw new Error('Completed tasks cannot be cancelled');
+
+      const { error } = await supabase
+        .from('tasks')
+        .update({
+          status: 'cancelled',
+          end_time: nowIso,
+          paused_at: null,
+        })
+        .eq('id', taskId);
+      if (error) throw error;
+
+      if (row.status === 'in_progress' && user?.id === row.assigned_to && !isOwner) {
+        await ensureOpenIdleLog(user!.id, nowIso);
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-tasks'] });
+      qc.invalidateQueries({ queryKey: ['team-tasks'] });
+      qc.invalidateQueries({ queryKey: ['overdue-tasks-notifications'] });
+    },
+    onError: mutationErrorToast('Could not cancel the task.'),
+  });
+}
+
+export function useReassignTask() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ taskId, assignedTo }: { taskId: string; assignedTo: string }) => {
+      const { error } = await supabase
+        .from('tasks')
+        .update({ assigned_to: assignedTo, status: 'pending', start_time: null, paused_at: null, paused_duration_seconds: 0 })
+        .eq('id', taskId)
+        .in('status', ['pending', 'paused', 'in_progress']);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-tasks'] });
+      qc.invalidateQueries({ queryKey: ['team-tasks'] });
+      qc.invalidateQueries({ queryKey: ['overdue-tasks-notifications'] });
+    },
+    onError: mutationErrorToast('Could not reassign the task.'),
+  });
+}
+
+export function useUpdateTaskFeedback() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      taskId,
+      employeeNote,
+      blocked,
+    }: {
+      taskId: string;
+      employeeNote?: string | null;
+      blocked?: boolean;
+    }) => {
+      const update: { employee_note?: string | null; blocked?: boolean } = {};
+      if (employeeNote !== undefined) update.employee_note = employeeNote;
+      if (blocked !== undefined) update.blocked = blocked;
+      const { error } = await supabase.from('tasks').update(update as any).eq('id', taskId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-tasks'] });
+      qc.invalidateQueries({ queryKey: ['team-tasks'] });
+    },
+    onError: mutationErrorToast('Could not save the note.'),
   });
 }
 

@@ -1,20 +1,30 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { publicAppUrl } from '@/lib/publicAppUrl';
 
 type AppRole = 'owner' | 'manager' | 'employee';
+
+const SET_PASSWORD_KEY = 'taskflow-set-password';
+
+function hasPasswordSetupHash() {
+  if (typeof window === 'undefined') return false;
+  return /type=(recovery|invite|signup|magiclink)/.test(window.location.hash + window.location.search);
+}
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   roles: AppRole[];
-  profile: { full_name: string; email: string; phone_e164?: string | null } | null;
+  profile: { full_name: string; email: string; phone_e164?: string | null; privacy_consented_at?: string | null } | null;
   loading: boolean;
+  needsPasswordSetup: boolean;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   updatePhone: (phone: string) => Promise<{ error: any }>;
   resetPassword: (email: string) => Promise<{ error: any }>;
+  completePasswordSetup: (password: string) => Promise<{ error: any }>;
+  consentPrivacy: () => Promise<{ error: any }>;
   isOwner: boolean;
   isManager: boolean;
   isEmployee: boolean;
@@ -27,15 +37,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
-  const [profile, setProfile] = useState<{ full_name: string; email: string; phone_e164?: string | null } | null>(null);
+  const [profile, setProfile] = useState<{ full_name: string; email: string; phone_e164?: string | null; privacy_consented_at?: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [needsPasswordSetup, setNeedsPasswordSetup] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return hasPasswordSetupHash() || sessionStorage.getItem(SET_PASSWORD_KEY) === '1';
+  });
 
   const normalisePhone = (phone: string) => phone.replace(/\D/g, '');
 
   const fetchUserData = async (userId: string) => {
     const [rolesRes, profileRes] = await Promise.all([
       supabase.from('user_roles').select('role').eq('user_id', userId),
-      supabase.from('profiles').select('full_name, email, phone_e164').eq('id', userId).single(),
+      supabase.from('profiles').select('full_name, email, phone_e164, privacy_consented_at').eq('id', userId).single(),
     ]);
     if (rolesRes.data) setRoles(rolesRes.data.map((r: any) => r.role));
     if (profileRes.data) setProfile(profileRes.data);
@@ -45,7 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let initialLoadDone = false;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (event, session) => {
+        if (
+          event === 'PASSWORD_RECOVERY' ||
+          (typeof window !== 'undefined' && hasPasswordSetupHash())
+        ) {
+          sessionStorage.setItem(SET_PASSWORD_KEY, '1');
+          setNeedsPasswordSetup(true);
+        }
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
@@ -83,23 +104,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
 
-  const signUp = async (email: string, password: string, fullName: string) => {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName }, emailRedirectTo: window.location.origin },
-    });
-    return { error };
-  };
-
   const signOut = async () => {
     await supabase.auth.signOut({ scope: 'local' });
   };
 
   const resetPassword = async (email: string) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${publicAppUrl()}/login`,
     });
+    return { error };
+  };
+
+  const completePasswordSetup = async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (!error) {
+      sessionStorage.removeItem(SET_PASSWORD_KEY);
+      setNeedsPasswordSetup(false);
+    }
     return { error };
   };
 
@@ -120,13 +141,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
 
+  const consentPrivacy = async () => {
+    if (!user) return { error: new Error('Not authenticated') };
+    const now = new Date().toISOString();
+    const { error } = await (supabase as any)
+      .from('profiles')
+      .update({ privacy_consented_at: now })
+      .eq('id', user.id);
+    if (!error && profile) {
+      setProfile({ ...profile, privacy_consented_at: now });
+    }
+    return { error };
+  };
+
   const isOwner = roles.includes('owner');
   const isManager = roles.includes('manager');
   const isEmployee = roles.includes('employee');
   const highestRole: AppRole = isOwner ? 'owner' : isManager ? 'manager' : 'employee';
 
   return (
-    <AuthContext.Provider value={{ user, session, roles, profile, loading, signIn, signUp, signOut, updatePhone, resetPassword, isOwner, isManager, isEmployee, highestRole }}>
+    <AuthContext.Provider value={{ user, session, roles, profile, loading, needsPasswordSetup, signIn, signOut, updatePhone, resetPassword, completePasswordSetup, consentPrivacy, isOwner, isManager, isEmployee, highestRole }}>
       {children}
     </AuthContext.Provider>
   );

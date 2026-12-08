@@ -58,10 +58,10 @@ export default function NotificationLogs() {
   return (
     <AppLayout>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-display font-bold flex items-center gap-2">
-              <BellRing className="w-6 h-6" />
+            <h1 className="text-xl sm:text-2xl font-display font-bold flex items-center gap-2">
+              <BellRing className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
               Notification Logs
             </h1>
             <p className="text-muted-foreground text-sm">
